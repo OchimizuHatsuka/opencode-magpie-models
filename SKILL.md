@@ -1,5 +1,5 @@
 ---
-name: Magpie Model Sync
+name: magpie-model-sync
 description: Add, update, or remove Magpie provider models in OpenCode and OpenChamber. Use when Magpie adds or drops a chat or image model, when wiring a custom provider on a new machine, when openchamber_image or generate_image fails with "cannot generate images", or when the model list should be re-synced from GET /v1/models instead of edited by hand.
 ---
 
