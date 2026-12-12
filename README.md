@@ -8,6 +8,8 @@ A skill for OpenCode and OpenChamber that keeps **Magpie's chat and image models
   - `GET /v1/models?kind=chat`
   - `GET /v1/models?kind=image`
 - Adds or updates `providers.<id>.models` in `~/.config/opencode/opencode.json`
+- Sets each model's `name` to Magpie's `display_name`, verbatim, on every run,
+  so names never drift into ids or stale labels
 - Backs the file up before writing
 - Removes models Magpie no longer reports, only with `--prune`
 - Never changes the provider package, so chat keeps working
@@ -80,6 +82,8 @@ node scripts/sync-magpie-models.mjs --prune
 | `--key <key>` | override the discovered key |
 
 The key is read from, in order: the provider's `headers.Authorization`, `settings.apiKey`, the Magpie MCP server's Bearer header, then `MAGPIE_KEY`.
+
+Model names always come from Magpie's `display_name`; the script overwrites `"name"` each run and prints `rename:` for any change, so a renamed model is visible in OpenCode and OpenChamber after one sync.
 
 ## Requirements
 

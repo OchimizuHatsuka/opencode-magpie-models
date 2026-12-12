@@ -108,6 +108,14 @@ async function fetchKind(baseUrl, key, kind) {
   return items;
 }
 
+// Magpie's display_name is the only source of a model's name. Existing names in
+// opencode.json are overwritten on every sync so a rename in Magpie shows up
+// here too; the model id is a fallback for catalogs that omit display_name.
+function modelName(existing, model) {
+  const display = typeof model?.display_name === "string" ? model.display_name.trim() : "";
+  return display || existing?.name || model.id;
+}
+
 function chatEntry(existing, model) {
   const capabilities = { ...(existing?.capabilities ?? {}) };
   const input = model?.modalities?.input;
@@ -124,7 +132,7 @@ function chatEntry(existing, model) {
   return {
     ...(existing ?? {}),
     modelID: model.id,
-    name: existing?.name ?? model.display_name ?? model.id,
+    name: modelName(existing, model),
     capabilities,
     ...(Object.keys(limit).length > 0 ? { limit } : {}),
   };
@@ -134,7 +142,7 @@ function imageEntry(existing, model) {
   return {
     ...(existing ?? {}),
     modelID: model.id,
-    name: existing?.name ?? model.display_name ?? model.id,
+    name: modelName(existing, model),
     type: "image",
     package: existing?.package ?? IMAGE_PACKAGE,
     capabilities: {
@@ -184,27 +192,29 @@ async function main() {
   provider.models ??= {};
   const added = [];
   const updated = [];
+  const renamed = [];
+  const missingName = [];
   const ids = new Set();
 
-  if (reported.has("chat")) {
-    for (const model of reported.get("chat")) {
+  const apply = (kind, entryFor, models) => {
+    for (const model of models) {
       if (!model?.id) continue;
       const existing = provider.models[model.id];
-      provider.models[model.id] = chatEntry(existing, model);
+      const entry = entryFor(existing, model);
+      provider.models[model.id] = entry;
       (existing ? updated : added).push(model.id);
       ids.add(model.id);
+      if (existing && existing.name !== entry.name) {
+        renamed.push(`${model.id}: ${existing.name ?? "(none)"} -> ${entry.name}`);
+      }
+      if (typeof model.display_name !== "string" || !model.display_name.trim()) {
+        missingName.push(`${model.id} (kind=${kind})`);
+      }
     }
-  }
+  };
 
-  if (reported.has("image")) {
-    for (const model of reported.get("image")) {
-      if (!model?.id) continue;
-      const existing = provider.models[model.id];
-      provider.models[model.id] = imageEntry(existing, model);
-      (existing ? updated : added).push(model.id);
-      ids.add(model.id);
-    }
-  }
+  if (reported.has("chat")) apply("chat", chatEntry, reported.get("chat"));
+  if (reported.has("image")) apply("image", imageEntry, reported.get("image"));
 
   const removed = [];
   const skipped = [];
@@ -224,8 +234,10 @@ async function main() {
   console.log("");
   if (added.length) console.log(`add:    ${added.join(", ")}`);
   if (updated.length) console.log(`update: ${updated.join(", ")}`);
+  if (renamed.length) console.log(`rename: ${renamed.join("; ")}`);
   if (removed.length) console.log(`remove: ${removed.join(", ")}`);
   if (skipped.length) console.log(`keep (no "/" in id): ${skipped.join(", ")}`);
+  if (missingName.length) console.warn(`warn: no display_name from Magpie, kept the existing name or id: ${missingName.join(", ")}`);
   if (!added.length && !updated.length && !removed.length) console.log("nothing to change");
 
   if (args.dryRun) {

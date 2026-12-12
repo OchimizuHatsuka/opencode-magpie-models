@@ -36,6 +36,13 @@ description: Add, update, or remove Magpie provider models in OpenCode and OpenC
   Model-level `package` overrides provider-level, so chat models keep working.
 - Model ids are `provider/model` (e.g. `openai/gpt-image-2.6-flare`). The exact
   string is what Magpie expects in the request's `model` field.
+- Every model's `"name"` must be Magpie's `display_name` from `/v1/models`,
+  verbatim. This is the only allowed source of the name: do not keep an older
+  name, do not derive it from the id, and do not translate or reformat it. The
+  sync overwrites `"name"` on every run, so a rename in Magpie reaches OpenCode
+  and OpenChamber too; it prints a `rename:` line when the name changes. Only
+  when the catalog omits `display_name` does it fall back to the existing name,
+  then the id, and it warns.
 - OpenChamber's image model setting is `<localProviderId>/<Magpie id>`, e.g.
   `magpie/openai/gpt-image-2.6-flare`.
 - OpenCode reloads config live; do not restart it.
@@ -50,7 +57,8 @@ description: Add, update, or remove Magpie provider models in OpenCode and OpenC
 
    It reads `baseURL` and the key from the provider, then falls back to the MCP
    server's Bearer header, then `MAGPIE_KEY`. Default provider id: `magpie`.
-   Default kinds: `chat,image`.
+   Default kinds: `chat,image`. Check the `rename:` lines: each name must match
+   the catalog's `display_name`.
 
 2. Apply:
 
@@ -73,6 +81,9 @@ description: Add, update, or remove Magpie provider models in OpenCode and OpenC
    check the dry run.
 
 4. Verify:
+   - names in `providers.magpie.models.<id>.name` equal Magpie's `display_name`
+     for that id (the dry run's `rename:` lines and a second dry run should show
+     no further renames)
    - chat: start a session and send one message with a synced model
    - image: call `openchamber_image` with a simple prompt, then once with
      `images: ["<path>"]` to check editing; both must return `ok: true`
@@ -105,7 +116,8 @@ cp -a ~/.config/opencode/opencode.json \
   ~/.config/opencode/opencode.json.bak.$(date +%Y%m%d-%H%M%S)
 ```
 
-Chat model entry (fields come from `?kind=chat`):
+Chat model entry (fields come from `?kind=chat`; `name` is its `display_name`
+verbatim):
 
 ```jsonc
 "zhipu/glm-5.4": {
@@ -120,7 +132,7 @@ Chat model entry (fields come from `?kind=chat`):
 }
 ```
 
-Image model entry:
+Image model entry (`name` likewise comes from `display_name`):
 
 ```jsonc
 "openai/gpt-image-2.6-flare": {
