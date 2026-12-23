@@ -8,8 +8,10 @@ A skill for OpenCode and OpenChamber that keeps **Magpie's chat and image models
   - `GET /v1/models?kind=chat`
   - `GET /v1/models?kind=image`
 - Adds or updates `providers.<id>.models` in `~/.config/opencode/opencode.json`
-- Sets each model's `name` to Magpie's `display_name`, verbatim, on every run,
-  so names never drift into ids or stale labels
+- Sets each model's `name` to `<provider>/<display_name>` (provider from the
+  id prefix, falling back to `owned_by`) on every run, so names never collide
+  across providers or drift into stale labels; routing groups under `group/`
+  keep `display_name` alone since they aggregate several providers
 - Backs the file up before writing
 - Removes models Magpie no longer reports, only with `--prune`
 - Never changes the provider package, so chat keeps working
@@ -83,7 +85,7 @@ node scripts/sync-magpie-models.mjs --prune
 
 The key is read from, in order: the provider's `headers.Authorization`, `settings.apiKey`, the Magpie MCP server's Bearer header, then `MAGPIE_KEY`.
 
-Model names always come from Magpie's `display_name`; the script overwrites `"name"` each run and prints `rename:` for any change, so a renamed model is visible in OpenCode and OpenChamber after one sync.
+Model names are always `<provider>/<display_name>`, with `display_name` taken verbatim from Magpie and the provider from the id prefix (or `owned_by`), so models with the same display name across providers stay distinguishable. Routing groups under `group/` are the exception: they aggregate several providers, so they keep `display_name` alone (e.g. `deepseek自动`). The script overwrites `"name"` each run and prints `rename:` for any change, so a renamed model is visible in OpenCode and OpenChamber after one sync.
 
 ## Requirements
 

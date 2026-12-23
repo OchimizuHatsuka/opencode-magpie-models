@@ -108,12 +108,21 @@ async function fetchKind(baseUrl, key, kind) {
   return items;
 }
 
-// Magpie's display_name is the only source of a model's name. Existing names in
-// opencode.json are overwritten on every sync so a rename in Magpie shows up
-// here too; the model id is a fallback for catalogs that omit display_name.
+// Model names are Magpie's display_name prefixed with the provider, because
+// display_name alone can collide (e.g. the same model served by two providers).
+// Routing groups (ids under "group/") aggregate several providers and keep the
+// display_name as-is. Existing names in opencode.json are overwritten on every
+// sync so a rename in Magpie (or a changed provider) shows up here too; the
+// model id is a fallback for catalogs that omit display_name.
 function modelName(existing, model) {
   const display = typeof model?.display_name === "string" ? model.display_name.trim() : "";
-  return display || existing?.name || model.id;
+  if (!display) return existing?.name || model.id;
+  const id = typeof model?.id === "string" ? model.id.trim() : "";
+  const idProvider = id.includes("/") ? id.split("/")[0] : "";
+  if (idProvider === "group") return display;
+  const ownedBy = typeof model?.owned_by === "string" ? model.owned_by.trim() : "";
+  const provider = idProvider || ownedBy;
+  return provider ? `${provider}/${display}` : display;
 }
 
 function chatEntry(existing, model) {
